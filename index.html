@@ -72,6 +72,10 @@ input[type=search]{width:100%;font:inherit;padding:10px 12px;border-radius:8px;b
 details{border-top:1px solid var(--line)}summary{cursor:pointer;padding:10px 0;font-weight:600}
 .v{display:flex;gap:10px;align-items:flex-start;padding:6px 0}.v input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--c,var(--brand));flex:none}.v a{overflow-wrap:anywhere;text-decoration:none}.v input:checked+a{color:var(--mut);text-decoration:line-through}
 .note{color:var(--mut);font-size:13px;margin:8px 0 0}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}.seg button{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;font:600 13px var(--b);color:var(--ink);background:none;border:1px solid var(--line);border-radius:10px;padding:10px 6px;cursor:pointer}.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.seg button[aria-pressed="true"] .tag{color:var(--bg)}
+.rc{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.rc button{--c:var(--brand);font:500 12px var(--m);color:var(--c);background:none;border:1px solid var(--line);border-radius:20px;padding:6px 11px;cursor:pointer}.rc button[aria-pressed="true"]{border-color:var(--c);background:color-mix(in srgb,var(--c) 18%,transparent)}
+#all{display:flex;flex-direction:column;gap:10px}details.course{padding:4px 16px;border-top:1px solid var(--line)}details.course>summary{font-size:16px;color:var(--c)}details.course>summary svg{vertical-align:-4px;margin-right:8px}
+.v a{flex:1;min-width:0}.host{font:500 10px var(--m);color:var(--mut);border:1px solid var(--line);border-radius:4px;padding:1px 5px;white-space:nowrap}
 </style>
 <style>
 header{padding:28px 16px 14px}header h1{font-size:24px;font-weight:600}header p{font-size:13px}
@@ -198,8 +202,25 @@ const DAYS=[[6,'Sat','303 (10), 313 (11)','none'],[0,'Sun','317 (9), 315 (11), 3
 const TABS=[['home','Overview','home'],['303','303','gate'],['313','313','diode'],['315','315','scr'],['317','317','loop'],['ipe','IPE','chart'],['labs','Labs','lab'],['res','Resources','link']];
 function range(p){const m=p.match(/^(\d+)-(\d+)$/);if(!m)return[p];const o=[];for(let i=+m[1];i<=+m[2];i++)o.push(''+i);return o}
 const clean=t=>t.replace(/^[\s.\/0-9]*(?=[A-Za-z])/,m=>/\d\s*[PK]/.test(m)?m:'').replace(/^\w/,c=>c.toUpperCase());
-function videos(course,q){const rows=LINKS.filter(r=>r[0]===course&&(!q||(r[1]+' '+r[2]+' '+r[0]).toLowerCase().includes(q)));const g={};rows.forEach(r=>(g[r[1]]=g[r[1]]||[]).push(r));
-return Object.entries(g).map(([k,v])=>`<details ${q?'open':''}><summary>${esc(k)} <span class="tag">${v.length}</span></summary>${v.map(r=>`<div class="v"><input type="checkbox" aria-label="Done" id="x${r[4]}" data-k="${esc(r[3])}" ${on(r[3])?'checked':''}><a href="${esc(r[3])}" target="_blank" rel="noopener">${esc(clean(r[2]))}</a></div>`).join('')}</details>`).join('')||'<p class="note">No link matches that search.</p>'}
+const isYT=r=>/youtu\.?be/.test(r[3]);
+const RC=['EEE 303','EEE 313','EEE 315','EEE 317','IPE 493','EEE 304','EEE 316','EEE 318','All courses'];
+const rname=c=>c==='All courses'?'General':c;
+const rstyle=c=>{const x=C[c==='IPE 493'?'ipe':c.slice(4)];return x?[x.c,x.icon]:c==='All courses'?['var(--brand)','link']:['var(--clab)','lab']};
+const host=u=>/youtu/.test(u)?'':/docs\.google/.test(u)?'Google Docs':/drive\.google/.test(u)?'Drive':/sharepoint/.test(u)?'BUET login':'Web';
+const tname=t=>t.replace('equilibriu m','equilibrium').replace('Semiconducto r','Semiconductor').replace('Semicond uctor','Semiconductor');
+const rank=t=>{if(t==='Class playlists')return-2;if(t==='ADVICE')return-1;const m=t.match(/(?:ch(?:apter)?[\s-]*|^)(\d+)/i);return m?+m[1]:999};
+function videos(course,q,type='yt'){const rows=LINKS.filter(r=>r[0]===course&&isYT(r)===(type==='yt')&&(!q||(r[1]+' '+r[2]+' '+r[0]).toLowerCase().includes(q)));const g={};
+rows.forEach(r=>{const k=r[1].toLowerCase().replace(/[^a-z0-9]/g,'');(g[k]=g[k]||[tname(r[1]==='ADVICE'?'Advice':r[1]),rank(r[1]),[]])[2].push(r)});
+return Object.values(g).sort((a,b)=>a[1]-b[1]).map(([k,,v])=>`<details ${q?'open':''}><summary>${esc(k)} <span class="tag">${v.length}</span></summary>${v.map(r=>`<div class="v"><input type="checkbox" aria-label="Done" id="x${r[4]}" data-k="${esc(r[3])}" ${on(r[3])?'checked':''}><a href="${esc(r[3])}" target="_blank" rel="noopener">${esc(clean(r[2]))}</a>${host(r[3])?`<span class="host">${host(r[3])}</span>`:''}</div>`).join('')}</details>`).join('')}
+const NONE='<p class="note">No link matches that search.</p>';
+let resC='all',resT='yt';
+const count=(c,t)=>LINKS.filter(r=>(c==='all'||r[0]===c)&&isYT(r)===(t==='yt')).length;
+function resDraw(){if(resC!=='all'&&!count(resC,resT))resC='all';
+document.getElementById('seg').innerHTML=[['yt','play','YouTube videos'],['link','link','Links and files']].map(t=>`<button data-rt="${t[0]}" aria-pressed="${resT===t[0]}">${ic(t[1])}${t[2]} <span class="tag">${count(resC,t[0])}</span></button>`).join('');
+document.getElementById('rc').innerHTML=['all',...RC.filter(c=>count(c,resT))].map(c=>`<button data-rc="${c}" aria-pressed="${resC===c}" style="--c:${c==='all'?'var(--brand)':rstyle(c)[0]}">${c==='all'?'All':rname(c)}</button>`).join('');
+resList()}
+function resList(){const q=document.getElementById('qa').value.trim().toLowerCase();
+document.getElementById('all').innerHTML=(q||resC==='all'?RC:[resC]).map(c=>{const h=videos(c,q,resT);if(!h)return'';const[col,i]=rstyle(c);return`<details class="card course" style="--c:${col}" ${resC!=='all'||q?'open':''}><summary>${ic(i)}${rname(c)} <span class="tag">${q?'':count(c,resT)}</span></summary>${h}</details>`}).join('')||'<p class="note">No match here. Try the other tab or another course.</p>'}
 const done=course=>{const r=LINKS.filter(x=>x[0]===course);return[r.filter(x=>on(x[3])).length,r.length]};
 const progress=(course,id)=>{const[d,n]=done(course);return`<div id="${id}"><span class="tag">${d} of ${n} done</span><div class="bar"><i style="width:${n?100*d/n:0}%"></i></div></div>`};
 const full=k=>k==='ipe'?'IPE 493':'EEE '+k;
@@ -223,20 +244,21 @@ const pl=LINKS.filter(r=>r[0]===name&&(r[1]==='Class playlists'||r[2].startsWith
 h+=card('Class playlists','play',`<div class="btns">${pl.map(r=>`<a href="${esc(r[3])}" target="_blank" rel="noopener">${ic('play')}${esc(r[2].replace(/ playlist/,''))}</a>`).join('')}</div>`);
 if(x.reads)h+=card('Article list','book',table(['Topic','Read'],x.reads));
 if(x.probs){h+=card('Marked problems',x.icon,`<p class="note">${x.probnote||'Tap a number when you have solved it.'}</p>`+x.probs.map(p=>{const items=k==='ipe'&&!p[0].startsWith('Stevenson')?p[1].split(','):p[1].split(',').flatMap(range);return`<div><b>${p[0]}</b><div class="chips">${items.map(n=>{const id=`p|${k}|${p[0]}|${n}`;return`<button data-p="${esc(id)}" aria-pressed="${on(id)}">${n}</button>`}).join('')}</div></div>`}).join(''))}
-h+=card('Videos by topic','play',progress(name,'prog')+`<input type="search" id="q" placeholder="Search ${name} videos" aria-label="Search videos"><div id="list">${videos(name,'')}</div>`);
+h+=card('YouTube by topic','play',progress(name,'prog')+`<input type="search" id="q" placeholder="Search ${name} videos" aria-label="Search videos"><div id="list">${videos(name,'')||NONE}</div>`);
 m.innerHTML=h;return}
-if(cur==='labs'){m.style.setProperty('--c','var(--clab)');m.innerHTML=LABS.map(l=>{const name='EEE '+l[0];return card(`${name} ${l[1]}`,'lab',`<p class="note">${l[2]}</p>${li(l[3])}<details><summary>Recordings and files (BUET login may be needed)</summary>${videos(name,'')}</details>`)}).join('');return}
-m.innerHTML=card('Search every link','link','<input type="search" id="qa" placeholder="Try Buck, Root Locus or FSM" aria-label="Search every link"><div id="all"></div>')
-+card('Drive folders and documents','link',videos('All courses',''))
+if(cur==='labs'){m.style.setProperty('--c','var(--clab)');m.innerHTML=LABS.map(l=>{const name='EEE '+l[0];return card(`${name} ${l[1]}`,'lab',`<p class="note">${l[2]}</p>${li(l[3])}${videos(name,'','link')?`<details><summary>Recordings and files</summary>${videos(name,'','link')}</details>`:''}${videos(name,'')?`<details><summary>YouTube videos</summary>${videos(name,'')}</details>`:''}`)}).join('');return}
+m.innerHTML=card('Find a resource','link','<div id="seg" class="seg"></div><div id="rc" class="rc"></div><input type="search" id="qa" placeholder="Try Buck, Root Locus or FSM" aria-label="Search resources">')
++'<div id="all"></div>'
 +card('Who taught before','cal',table(['Course','Batch 16','Batch 17','Batch 18','Batch 19','Batch 20'],HIST)+'<p class="note">Copied from a senior\'s table. TF marks who set the term final where it differed.</p>')
-+card('Sources','book','<p>Senior guides by Mahmud Al Hadi Nafis, Yeasir Alif (EEE21) and Abrar Fahim Niloy (EEE21), the July 2026 course teacher list and the L-3/T-2 A timetable. Advice about teachers is the seniors\' opinion.</p>')}
++card('Sources','book','<p>Senior guides by Mahmud Al Hadi Nafis, Yeasir Alif (EEE21) and Abrar Fahim Niloy (EEE21), the July 2026 course teacher list and the L-3/T-2 A timetable. Advice about teachers is the seniors\' opinion.</p>');resDraw()}
 function nav(){document.getElementById('tabs').innerHTML=TABS.map(t=>`<button role="tab" data-go="${t[0]}" aria-selected="${t[0]===cur}" style="--c:${C[t[0]]?C[t[0]].c:t[0]==='labs'?'var(--clab)':'var(--brand)'}">${ic(t[2])}${t[1]}</button>`).join('')}
 function go(k){cur=TABS.some(t=>t[0]===k)?k:'home';nav();view();const a=document.querySelector('nav [aria-selected="true"]'),t=document.getElementById('tabs');t.scrollLeft=a.offsetLeft-t.clientWidth/2+a.clientWidth/2}
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);try{history.replaceState(null,'','#'+cur)}catch(_){}scrollTo(0,0);return}
+const rt=e.target.closest('[data-rt]'),rc=e.target.closest('[data-rc]');if(rt){resT=rt.dataset.rt;resDraw();return}if(rc){resC=rc.dataset.rc;resDraw();return}
 const p=e.target.closest('[data-p]');if(p){const id=p.dataset.p;tick(id,!on(id));p.setAttribute('aria-pressed',on(id))}});
 document.addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;tick(k,e.target.checked);const el=document.getElementById('prog');if(el)el.outerHTML=progress(full(cur),'prog')});
-document.addEventListener('input',e=>{const q=e.target.value.trim().toLowerCase();if(e.target.id==='q')document.getElementById('list').innerHTML=videos(full(cur),q);
-if(e.target.id==='qa'){const out=q.length<2?'':[...new Set(LINKS.map(r=>r[0]))].map(c=>{const h=videos(c,q);return h.startsWith('<p')?'':`<h3>${c}</h3>${h}`}).join('')||'<p class="note">No link matches that search.</p>';document.getElementById('all').innerHTML=out}});
+document.addEventListener('input',e=>{const q=e.target.value.trim().toLowerCase();if(e.target.id==='q')document.getElementById('list').innerHTML=videos(full(cur),q)||NONE;
+if(e.target.id==='qa')resList()});
 // sync: Firebase Realtime Database, one record per passphrase
 const SYNC=(window.SYNC_URL||'').replace(/\/+$/,'');
 let busy=false,pending={};
